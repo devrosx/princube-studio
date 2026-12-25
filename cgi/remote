@@ -1,0 +1,34 @@
+#!/bin/sh
+# PrinCube Studio – vzdálené spuštění tisku (bez fyzického tlačítka)
+#   ?cmd=arm&mode=once|loop&t=60   připravit tisk (t = s, max 600)
+#   ?cmd=disarm                    zrušit
+#   ?cmd=status                    {"armed":..,"left":..,"prints":..}
+echo "Access-Control-Allow-Origin: *"
+echo "Content-type: application/json"
+echo ""
+qget() { echo "$QUERY_STRING" | tr '&' '\n' | grep "^$1=" | head -n 1 | cut -d= -f2-; }
+S=/tmp/mb_remote
+LOOP=/root/mb_etc/remote_loop.sh
+running() { [ -f $S/pid ] && kill -0 "$(cat $S/pid)" 2>/dev/null; }
+stop() { running && kill "$(cat $S/pid)" 2>/dev/null; rm -f $S/pid $S/end; }
+status() {
+  up=$(cut -d. -f1 /proc/uptime)
+  if running; then a=true; left=$(( $(cat $S/end 2>/dev/null || echo $up) - up )); else a=false; left=0; fi
+  [ $left -lt 0 ] && left=0
+  echo "{\"armed\": $a, \"left\": $left, \"prints\": $(cat $S/prints 2>/dev/null || echo 0)}"
+}
+case "$(qget cmd)" in
+  arm)
+    mode="$(qget mode)"; [ "$mode" = loop ] || mode=once
+    t="$(qget t)"; echo "$t" | grep -qE '^[0-9]{1,3}$' || t=60
+    [ "$t" -gt 600 ] && t=600; [ "$t" -lt 5 ] && t=5
+    stop
+    mkdir -p $S
+    setsid sh $LOOP "$mode" "$t" </dev/null >/dev/null 2>&1 &
+    sleep 0.2
+    status
+    ;;
+  disarm) stop; status ;;
+  status) status ;;
+  *) echo '{"status": "err: cmd"}' ;;
+esac

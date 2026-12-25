@@ -1,0 +1,27 @@
+import { chromium } from 'playwright';
+import { exe, OUT, PRINTER_APP } from './_env.mjs';
+const D = OUT;
+const browser = await chromium.launch({ executablePath: exe });
+// předstírej Mac (výchozí styl = systémové)
+const ctx = await browser.newContext({ locale: process.env.LANG_UI || 'cs-CZ', viewport: { width: 1440, height: 900 }, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/140 Safari/537.36' });
+const page = await ctx.newPage();
+const errors = []; page.on('pageerror', e => errors.push(e.message));
+await page.goto(process.env.URL || 'http://localhost:5199/');
+await page.evaluate(() => localStorage.clear()); await page.reload();
+await page.waitForTimeout(1500);
+await page.evaluate(() => { const s = window.__studio; s.store.project.jobs[0].objects = []; s.emit('project'); });
+await page.click('#tools button[data-t=emoji]');
+await page.waitForSelector('.emo-grid .emo');
+console.log('style btn', await page.textContent('.emo-foot .seg button.on'));
+await page.click('.emo-grid .emo:nth-child(1)');
+await page.fill('.emo-search', 'pes'); await page.waitForTimeout(500);
+await page.click('.emo-grid .emo:nth-child(1)');
+await page.screenshot({ path: `${D}/90_emosys.png` });
+await page.click('.emo-foot button:has-text("Twemoji")'); await page.waitForTimeout(1500);
+await page.click('.emo-grid .emo:nth-child(1)');
+await page.click('.emo-foot button.primary');
+await page.waitForTimeout(800);
+console.log(JSON.stringify(await page.evaluate(() => window.__studio.store.project.jobs[0].objects.map(o => ({ w: Math.round(o.w), h: Math.round(o.h), a: window.__studio.store.project.assets[o.asset].data.slice(0, 22) })))));
+await page.screenshot({ path: `${D}/91_emosys_canvas.png` });
+console.log('errors', errors);
+await browser.close();

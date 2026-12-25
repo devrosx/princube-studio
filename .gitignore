@@ -1,0 +1,8 @@
+node_modules/
+dist/
+test-results/
+.env.local
+*.log
+.DS_Store
+# Školáček CE – font z fonts2u.com bez jasné licence k šíření; přidej si ho sám (viz README)
+public/fonts/skolacek-ce.ttf

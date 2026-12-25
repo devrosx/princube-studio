@@ -1,0 +1,18 @@
+import { chromium } from 'playwright';
+import { exe, OUT, PRINTER_APP } from './_env.mjs';
+const browser = await chromium.launch({ executablePath: exe });
+const page = await browser.newPage({ locale: process.env.LANG_UI || 'cs-CZ', viewport: { width: 1440, height: 860 } });
+page.on('pageerror', e => console.log('ERR', e.message));
+await page.goto('http://localhost:5199/');
+await page.waitForTimeout(1200);
+await page.click('#tools button[data-t=rect]');
+await page.click('#tools button[data-t=ellipse]');
+const st = () => page.evaluate(() => ({ n: window.__studio.store.project.jobs[0].objects.length, active: document.activeElement.tagName + '.' + document.activeElement.className, undoDisabled: document.getElementById('undo').disabled }));
+console.log('after add', JSON.stringify(await st()));
+await page.evaluate(() => document.addEventListener('keydown', e => console.log('KEY', e.key, e.ctrlKey, document.activeElement.tagName, window.__studio.editor.isEditing()), true));
+page.on('console', m => console.log('console:', m.text()));
+await page.keyboard.press('Control+z');
+console.log('after ctrl+z', JSON.stringify(await st()));
+await page.click('#undo');
+console.log('after btn undo', JSON.stringify(await st()));
+await browser.close();

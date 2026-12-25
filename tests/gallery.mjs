@@ -1,0 +1,51 @@
+import { chromium } from 'playwright';
+import { exe, OUT, PRINTER_APP } from './_env.mjs';
+const D = OUT;
+const mobile = !!process.env.MOBILE;
+const browser = await chromium.launch({ executablePath: exe });
+const page = await browser.newPage(mobile ? { locale: process.env.LANG_UI || 'cs-CZ', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true } : { locale: process.env.LANG_UI || 'cs-CZ', viewport: { width: 1440, height: 900 } });
+const errors = []; page.on('pageerror', e => errors.push(e.message));
+await page.goto(process.env.URL || 'http://localhost:5199/');
+await page.waitForTimeout(1500);
+await page.evaluate(() => { const s = window.__studio; s.store.project.jobs[0].objects = []; s.store.project.jobs[0].name = 'Test galerie Claude'; s.emit('project'); });
+// tvary
+await page.click('#tools button[data-t=shapes]');
+await page.waitForSelector('.popmenu');
+await page.screenshot({ path: `${D}/95_shapes${mobile ? '_m' : ''}.png` });
+await page.click('.popmenu button:has-text("Elipsa")');
+await page.click('#tools button[data-t=shapes]');
+await page.click('.popmenu button:has-text("Rámeček")');
+await page.click('#tools button[data-t=text]');
+await page.keyboard.type('Galerie');
+await page.keyboard.press('Escape');
+console.log('types', JSON.stringify(await page.evaluate(() => window.__studio.store.project.jobs[0].objects.map(o => o.type))));
+if (mobile) { console.log('errors', errors); await browser.close(); process.exit(0); }
+// uložit úlohu do galerie
+await page.click('#tools button[data-t=gallery]');
+await page.waitForSelector('.gal');
+await page.click('text=Uložit aktuální úlohu do galerie');
+await page.waitForSelector('#toast.show.ok', { timeout: 30000 });
+await page.waitForTimeout(4000);
+await page.waitForFunction(() => document.querySelectorAll('.modal-back').length === 1 && document.querySelector('.gal-head'));
+await page.fill('.gal .emo-search', 'Test galerie');
+await page.click('.gal-head');
+await page.waitForSelector('.gal-job');
+await page.waitForTimeout(1500);
+await page.screenshot({ path: `${D}/96_gallery.png` });
+await page.click('.gal-job button:has-text("Jako úloha")');
+await page.waitForTimeout(600);
+console.log('jobs after add', await page.evaluate(() => window.__studio.store.project.jobs.map(j => j.name + ':' + j.objects.length).join(', ')));
+await page.click('#tools button[data-t=gallery]');
+await page.waitForSelector('.gal-head');
+await page.fill('.gal .emo-search', 'Test galerie');
+await page.click('.gal-head');
+await page.waitForSelector('.gal-job');
+await page.click('.gal-job button:has-text("Vložit na pás")');
+await page.waitForTimeout(600);
+console.log('current job objs', await page.evaluate(() => { const s = window.__studio.store; const j = s.project.jobs.find(x => x.id === s.jobId); return j.objects.map(o => Math.round(o.x)).join(','); }));
+await page.screenshot({ path: `${D}/97_gallery_inserted.png` });
+// úklid v tiskárně
+const del = await page.evaluate(async () => { const l = await (await fetch('/cgi-bin/prj?cmd=list')).json(); const r = []; for (const m of l.list) if (m.name.startsWith('Test galerie')) r.push(await (await fetch('/cgi-bin/prj?cmd=del&id=' + m.id)).text()); return r; });
+console.log('cleanup', del.length);
+console.log('errors', errors);
+await browser.close();

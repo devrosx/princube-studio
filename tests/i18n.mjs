@@ -1,0 +1,25 @@
+// Projde hlavní obrazovky v angličtině a vypíše texty, které nemají překlad.
+import { chromium } from 'playwright';
+import { exe, OUT, PRINTER_APP } from './_env.mjs';
+const URL = process.argv[2] || 'http://localhost:5199/';
+const D = OUT;
+const b = await chromium.launch({ executablePath: exe });
+const page = await b.newPage({ locale: 'en-US', viewport: { width: 1440, height: 860 } });
+page.on('pageerror', e => console.log('ERR', e.message));
+await page.goto(URL); await page.waitForTimeout(1500);
+const shot = n => page.screenshot({ path: `${D}/en_${n}.png` });
+const esc = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(300); };
+await page.click('#tools button[data-t=text]'); await page.waitForTimeout(500); await shot('text');
+await page.click('#tools button[data-t=qr]'); await page.waitForTimeout(500); await shot('qr');
+await page.click('#tools button[data-t=barcode]'); await page.waitForTimeout(500); await shot('barcode');
+await page.click('#tools button[data-t=shapes]'); await page.waitForTimeout(300); await shot('shapes'); await esc();
+await page.click('#tools button[data-t=hand]'); await page.waitForTimeout(800); await page.keyboard.type('Hello world'); await page.waitForTimeout(500); await shot('hand'); await esc();
+await page.click('#tools button[data-t=emoji]'); await page.waitForTimeout(1500); await page.fill('.emo-search', 'dog'); await page.waitForTimeout(600); await shot('emoji'); await esc();
+await page.click('#tools button[data-t=gallery]'); await page.waitForTimeout(1200); await shot('gallery'); await esc();
+await page.click('#bprj'); await page.waitForTimeout(1200); await shot('projects'); await esc();
+await page.click('#bset'); await page.waitForTimeout(4000); await shot('settings'); await esc();
+await page.mouse.click(700, 120); await page.waitForTimeout(300); await shot('job');
+console.log('missing:', JSON.stringify(await page.evaluate(() => (window).__i18nMissing || [])));
+const cz = await page.evaluate(() => document.body.innerText.match(/[^\n]*[áčďéěíňóřšťúůýž][^\n]*/gi));
+console.log('czech left in DOM:', JSON.stringify(cz));
+await b.close();

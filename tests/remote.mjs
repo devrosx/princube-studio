@@ -1,0 +1,27 @@
+import { chromium } from 'playwright';
+import { exe, OUT, PRINTER_APP } from './_env.mjs';
+const URL = process.argv[2] || 'http://localhost:5199/';
+const D = OUT;
+const b = await chromium.launch({ executablePath: exe });
+const page = await b.newPage({ locale: process.env.LANG_UI || 'cs-CZ', viewport: { width: 1440, height: 800 } });
+page.on('pageerror', e => console.log('ERR', e.message));
+await page.goto(URL); await page.waitForTimeout(1500);
+console.log('arm visible (off):', await page.isVisible('#barm'));
+await page.click('#bset'); await page.waitForTimeout(800);
+const sel = page.locator('select:has(option[value=loop])');
+await sel.selectOption('once');
+await page.screenshot({ path: `${D}/remote_set.png` });
+await page.click('.modal button:has-text("Uložit")'); await page.waitForTimeout(1200);
+await page.keyboard.press('Escape').catch(() => {}); await page.waitForTimeout(300);
+console.log('arm visible (on):', await page.isVisible('#barm'));
+await page.click('#barm'); await page.waitForTimeout(1500);
+console.log('armed:', await page.getAttribute('#barm', 'class'), await page.textContent('#barm'));
+await page.screenshot({ path: `${D}/remote_armed.png` });
+await page.click('#barm'); await page.waitForTimeout(800);
+console.log('after disarm:', await page.getAttribute('#barm', 'class'));
+// vrátit vypnuto
+await page.click('#bset'); await page.waitForTimeout(800);
+await page.locator('select:has(option[value=loop])').selectOption('off');
+await page.click('.modal button:has-text("Uložit")'); await page.waitForTimeout(1200);
+console.log('arm visible (off again):', await page.isVisible('#barm'));
+await b.close();

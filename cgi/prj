@@ -1,0 +1,57 @@
+#!/bin/sh
+# PrinCube Studio – úložiště projektů v tiskárně (/root/mb_ser/prj, servírováno staticky jako /prj/)
+echo "Access-Control-Allow-Origin: *"
+echo "Content-type: application/json"
+echo ""
+
+D=/root/mb_ser/prj
+mkdir -p "$D"
+
+qget() { echo "$QUERY_STRING" | tr '&' '\n' | grep "^$1=" | head -n 1 | cut -d= -f2-; }
+ok()  { echo '{"status": "ok"}'; exit 0; }
+err() { echo "{\"status\": \"err: $1\"}"; exit 0; }
+
+cmd="$(qget cmd)"; id="$(qget id)"; kind="$(qget kind)"; pos="$(qget pos)"; last="$(qget last)"
+valid_id() { echo "$id" | grep -qE '^[A-Za-z0-9_-]{1,64}$'; }
+
+case "$cmd" in
+  ping) ok ;;
+  list)
+    printf '{"list": ['
+    first=1
+    for f in "$D"/*.meta; do
+      [ -f "$f" ] || continue
+      [ $first = 1 ] || printf ','
+      first=0
+      cat "$f"
+    done
+    echo ']}'
+    ;;
+  put)
+    valid_id || err id
+    case "$kind" in json|meta|png) ;; *) err kind ;; esac
+    echo "$pos" | grep -qE '^[0-9]+$' || err pos
+    len="${CONTENT_LENGTH:-0}"
+    f="$D/$id.$kind.part"
+    if [ "$pos" = "0" ]; then
+      head -c "$len" > "$f" || err write
+    else
+      [ -f "$f" ] || err nopart
+      head -c "$len" >> "$f" || err write
+    fi
+    sz=$(wc -c < "$f")
+    [ "$sz" -eq $((pos + len)) ] || err "size $sz"
+    if [ "$last" = "1" ]; then
+      mv "$f" "$D/$id.$kind" || err mv
+      sync
+    fi
+    ok
+    ;;
+  del)
+    valid_id || err id
+    rm -f "$D/$id.json" "$D/$id.meta" "$D/$id.png" "$D/$id".*.part
+    sync
+    ok
+    ;;
+  *) err cmd ;;
+esac

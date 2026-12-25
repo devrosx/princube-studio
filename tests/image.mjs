@@ -1,0 +1,31 @@
+import { chromium } from 'playwright';
+import { exe, OUT, PRINTER_APP } from './_env.mjs';
+const D = OUT;
+const browser = await chromium.launch({ executablePath: exe });
+const page = await browser.newPage({ locale: process.env.LANG_UI || 'cs-CZ', viewport: { width: 1440, height: 860 } });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+await page.goto(process.env.URL || 'http://localhost:5199/');
+await page.waitForTimeout(1500);
+await page.evaluate(async () => { const s = window.__studio; });
+await page.setInputFiles('#imgfile', [`${D}/logo.jpg`, `${D}/photo.jpg`]);
+await page.waitForTimeout(1500);
+const m = await page.evaluate(() => window.__studio.store.project.jobs[0].objects.map(o => ({ t: o.type, removeBg: o.removeBg, w: Math.round(o.w), h: Math.round(o.h) })));
+console.log('objects', JSON.stringify(m));
+await page.screenshot({ path: `${D}/20_images.png` });
+// undo / redo
+const n0 = await page.evaluate(() => window.__studio.store.project.jobs[0].objects.length);
+await page.keyboard.press('Escape');
+await page.keyboard.press('Control+z');
+const n1 = await page.evaluate(() => window.__studio.store.project.jobs[0].objects.length);
+await page.keyboard.press('Control+Shift+z');
+const n2 = await page.evaluate(() => window.__studio.store.project.jobs[0].objects.length);
+console.log('undo', n0, n1, n2);
+// přetažení objektu myší
+const box = await page.evaluate(() => { const e = window.__studio.editor; const o = window.__studio.store.project.jobs[0].objects[0]; const b = e.objBox(o.id); const s = e.stage.scaleX(); return { x: b.x * s + e.stage.x() + 76 + b.width * s / 2, y: b.y * s + e.stage.y() + 92 + b.height * s / 2, ox: o.x }; });
+await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x + 80, box.y + 5, { steps: 8 }); await page.mouse.up();
+const ox2 = await page.evaluate(() => window.__studio.store.project.jobs[0].objects[0].x);
+console.log('drag moved by', Math.round(ox2 - box.ox), 'px world');
+await page.screenshot({ path: `${D}/21_dragged.png` });
+console.log('errors', errors);
+await browser.close();

@@ -1,0 +1,2 @@
+Emoji grafika: Twemoji (c) Twitter, Inc. a další přispěvatelé, licence CC-BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Názvy: Unicode CLDR, emojibase.

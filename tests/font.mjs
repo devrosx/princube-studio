@@ -1,0 +1,18 @@
+import { chromium } from 'playwright';
+import { exe, OUT, PRINTER_APP } from './_env.mjs';
+const D = OUT;
+const browser = await chromium.launch({ executablePath: exe });
+const page = await browser.newPage({ locale: process.env.LANG_UI || 'cs-CZ', viewport: { width: 1440, height: 860 } });
+const errors = []; page.on('pageerror', e => errors.push(e.message));
+await page.goto(PRINTER_APP);
+await page.waitForTimeout(1500);
+await page.evaluate(() => { const s = window.__studio; s.store.project.jobs[0].objects = []; s.emit('project'); });
+await page.click('#tools button[data-t=text]');
+await page.keyboard.type('Příliš žluťoučký kůň');
+await page.keyboard.press('Escape');
+await page.evaluate(async () => { const s = window.__studio; const o = s.store.project.jobs[0].objects[0]; o.font = 'Školáček'; o.bold = false; await document.fonts.load('40px "Školáček"'); s.emit('objects'); s.emit('selection'); });
+await page.waitForTimeout(800);
+console.log('loaded', await page.evaluate(() => document.fonts.check('40px "Školáček"')));
+await page.screenshot({ path: `${D}/60_font.png` });
+console.log('errors', errors);
+await browser.close();

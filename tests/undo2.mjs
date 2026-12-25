@@ -1,0 +1,21 @@
+import { chromium } from 'playwright';
+import { exe, OUT, PRINTER_APP } from './_env.mjs';
+const browser = await chromium.launch({ executablePath: exe });
+const page = await browser.newPage({ locale: process.env.LANG_UI || 'cs-CZ', viewport: { width: 1440, height: 860 } });
+page.on('console', m => console.log('console:', m.text()));
+await page.goto('http://localhost:5199/');
+await page.waitForTimeout(1200);
+await page.click('#tools button[data-t=rect]');
+await page.click('#tools button[data-t=ellipse]');
+const r = await page.evaluate(async () => {
+  const S = await import('/src/store.ts');
+  const n = () => S.store.project.jobs[0].objects.length;
+  const a = n();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
+  const b = n();
+  S.undo();
+  const c = n();
+  return { a, b, c, same: S.store === window.__studio.store };
+});
+console.log(JSON.stringify(r));
+await browser.close();
